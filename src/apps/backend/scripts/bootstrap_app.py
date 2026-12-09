@@ -1,9 +1,10 @@
-import os
-from modules.config.config_service import ConfigService
-from modules.logger.logger import Logger
 from modules.account.account_service import AccountService
+from modules.account.errors import AccountWithUserNameExistsError
 from modules.account.types import CreateAccountByUsernameAndPasswordParams
-from modules.config.errors import MissingKeyError
+from modules.core.common.types import ActorType, AuditActor
+from modules.core.config.config_service import ConfigService
+from modules.core.config.errors import MissingKeyError
+from modules.core.logger.logger import Logger
 
 
 class BootstrapApp:
@@ -34,8 +35,12 @@ class BootstrapApp:
                 username=username, password=password, first_name=first_name, last_name=last_name
             )
             try:
-                AccountService.create_account_by_username_and_password(params=params)
+                AccountService.create_account_by_username_and_password(
+                    params=params, actor=AuditActor(actor_type=ActorType.WORKER, actor_id="bootstrap_app")
+                )
                 Logger.info(message=f"Test user '{username}' created.")
+            except AccountWithUserNameExistsError:
+                Logger.info(message=f"Test user '{username}' already exists.")
             except Exception as e:
                 Logger.error(message=f"Failed to create test user: {e}")
         except MissingKeyError as e:

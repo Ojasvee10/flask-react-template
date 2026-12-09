@@ -1,11 +1,25 @@
 logger:
   transports: ['console']
+  level: 'debug'
+
+accounts:
+  token_signing_key: 'insecure-local-development-signing-key'
+  create_test_user_account: true
+  test_user:
+    first_name: 'Dev'
+    last_name: 'User'
+    username: 'dev@example.com'
+    password: 'devpassword'
 
 mongodb:
-  uri: 'mongodb://localhost:27017/frm-boilerplate-dev'
+  uri: 'mongodb://localhost:27017/flask-react-template-dev'
 
-temporal:
-  server_address: 'localhost:7233'
+celery:
+  broker_url: 'redis://localhost:6379/0'
+  result_backend: 'redis://localhost:6379/0'
+
+worker:
+  health_check_url: 'http://localhost:8080/api/'
 
 sms:
   enabled: false
@@ -17,14 +31,5 @@ public:
   default_otp:
     enabled: true
     code: '1234'
-
-account:
-  enable_bootstrap_tasks: true
-  create_test_user_account: true
-  test_user:
-    first_name: "Dev"
-    last_name: "User"
-    username: "dev@example.com"
-    password: "devpassword"
 
 BOOTSTRAP_APP: true

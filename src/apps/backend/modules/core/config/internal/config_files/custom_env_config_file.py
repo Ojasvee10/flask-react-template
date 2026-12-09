@@ -1,0 +1,81 @@
+import os
+from typing import Any, Callable, Optional, cast
+
+from modules.core.config.internal.config_utils import ConfigUtil
+from modules.core.config.internal.types import Config
+
+
+class CustomEnvConfig:
+
+    FILENAME: str = "custom-environment-variables.yml"
+    SECRETS_DIR: str = "/opt/app/secrets"
+
+    @staticmethod
+    def load() -> Config:
+        custom_env_config = ConfigUtil.read_yml_from_config_dir(CustomEnvConfig.FILENAME)
+        custom_env_dict = CustomEnvConfig._apply_environment_overrides(custom_env_config)
+        return cast(Config, custom_env_dict)
+
+    @staticmethod
+    def _apply_environment_overrides(data: dict[str, Any]) -> dict[str, Any]:
+
+        if not isinstance(data, dict):
+            return data
+
+        updated_data = data.copy()
+
+        for key, value in data.items():
+            if not isinstance(value, (dict, str)):
+                continue
+
+            resolved = CustomEnvConfig._resolve_override(value)
+            if resolved is None:
+                del updated_data[key]
+            else:
+                updated_data[key] = resolved
+
+        return updated_data
+
+    @staticmethod
+    def _resolve_override(value: Any) -> Any:
+        if isinstance(value, dict):
+            resolved = CustomEnvConfig._search_and_replace_dict_value_with_env(value)
+            return None if resolved == {} else resolved
+
+        return CustomEnvConfig._read_env_or_secret_file(value)
+
+    @staticmethod
+    def _search_and_replace_dict_value_with_env(value: dict[str, Any]) -> Any:
+        if "__name" in value:
+            env_var_value = CustomEnvConfig._read_env_or_secret_file(value["__name"])
+            value_format = value.get("__format")
+            return CustomEnvConfig._parse_value(env_var_value, value_format) if value_format else env_var_value
+        return CustomEnvConfig._apply_environment_overrides(value)
+
+    @staticmethod
+    def _read_env_or_secret_file(name: str) -> Optional[str]:
+        env_value = os.getenv(name)
+        if env_value is not None:
+            return env_value
+
+        return ConfigUtil.read_value_from_file(f"{CustomEnvConfig.SECRETS_DIR}/{name}")
+
+    @staticmethod
+    def _parse_value(value: Optional[str], value_format: str) -> int | float | bool | list[str] | None:
+        if value is None:
+            return None
+
+        parsers: dict[str, Callable[[str], int | float | bool | list[str]]] = {
+            "boolean": lambda x: x.lower() in ["true", "1"],
+            "number": lambda x: int(x) if x.isdigit() else float(x),
+            "list": lambda x: [item.strip() for item in x.split(",") if item.strip()],
+        }
+
+        parser = parsers.get(value_format)
+        if not parser:
+            raise ValueError(f"Unsupported format: {value_format}")
+
+        try:
+            return parser(value)
+        except Exception as e:
+            raise ValueError(f"Error parsing value '{value}' as {value_format}: {e}") from e

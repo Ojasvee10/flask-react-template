@@ -1,23 +1,26 @@
-version: '3'
-
 services:
   app:
-    image: 'frm-boilerplate'
+    image: 'flask-react-template'
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        APP_ENV: 'docker-test'
+        APP_ENV: 'testing'
     environment:
-      APP_ENV: 'docker-test'
-    command: "npm run test:docker"
+      APP_ENV: 'testing'
+      COVERAGE_XML: '/app/output/coverage.xml'
+      MONGODB_URI: 'mongodb://app-db:27017/flask-react-template-test'
+      CELERY_BROKER_URL: 'redis://redis:6379/1'
+      CELERY_RESULT_BACKEND: 'redis://redis:6379/1'
+    command: 'npm run test:py'
     depends_on:
       app-db:
         condition: service_started
-      temporal:
-        condition: service_healthy
+      redis:
+        condition: service_started
+    # Use named volume to avoid permission issues with bind mounts
     volumes:
-      - ./output:/app/output
+      - test_output:/app/output
 
   app-db:
     image: mongo:5.0
@@ -25,39 +28,12 @@ services:
     ports:
       - '27017:27017'
 
-  temporal:
-    image: temporalio/auto-setup:1.27.0
-    depends_on:
-      - temporal-db
-    environment:
-      DB: 'postgres12'
-      DB_PORT: '5432'
-      POSTGRES_USER: 'temporal'
-      POSTGRES_PWD: 'temporal'
-      POSTGRES_SEEDS: 'temporal-db'
-      DYNAMIC_CONFIG_FILE_PATH: 'config/temporal-sql.yaml'
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "tctl",
-          "--address",
-          "temporal:7233",
-          "workflow",
-          "list"
-        ]
-      interval: 1s
-      timeout: 5s
-      retries: 30
+  redis:
+    image: redis:7-alpine
     ports:
-      - '7233:7233'
-    volumes:
-      - './temporal-sql.yaml:/etc/temporal/config/temporal-sql.yaml'
+      - '6379:6379'
+    command: redis-server
 
-  temporal-db:
-    image: postgres:16
-    environment:
-      POSTGRES_PASSWORD: 'temporal'
-      POSTGRES_USER: 'temporal'
-    ports:
-      - '5432:5432'
+# Define named volume for test output
+volumes:
+  test_output:

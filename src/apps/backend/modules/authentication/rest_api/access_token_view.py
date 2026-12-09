@@ -11,8 +11,11 @@ from modules.authentication.types import (
     CreateAccessTokenParams,
     EmailBasedAuthAccessTokenRequestParams,
     OTPBasedAuthAccessTokenRequestParams,
-    PhoneNumber,
 )
+from modules.core.common.phone_number import PhoneNumber
+from modules.core.common.types import ActorType, AuditActor
+
+ANONYMOUS_ACTOR = AuditActor(actor_type=ActorType.ANONYMOUS, actor_id=None)
 
 
 class AccessTokenView(MethodView):
@@ -25,15 +28,21 @@ class AccessTokenView(MethodView):
             access_token_params = OTPBasedAuthAccessTokenRequestParams(
                 otp_code=request_data["otp_code"], phone_number=phone_number_obj
             )
-            account = AccountService.get_account_by_phone_number(phone_number=access_token_params.phone_number)
+            account = AccountService.get_account_by_phone_number(
+                phone_number=access_token_params.phone_number, actor=ANONYMOUS_ACTOR
+            )
             access_token = AuthenticationService.create_access_token_by_phone_number(
-                params=access_token_params, account=account
+                params=access_token_params, account=account, actor=ANONYMOUS_ACTOR
             )
         elif "username" in request_data and "password" in request_data:
-            access_token_params = EmailBasedAuthAccessTokenRequestParams(**request_data)
+            access_token_params = EmailBasedAuthAccessTokenRequestParams.from_dict(request_data)
             account = AccountService.get_account_by_username_and_password(
-                params=AccountSearchParams(username=access_token_params.username, password=access_token_params.password)
+                params=AccountSearchParams(
+                    username=access_token_params.username, password=access_token_params.password
+                ),
+                actor=ANONYMOUS_ACTOR,
             )
             access_token = AuthenticationService.create_access_token_by_username_and_password(account=account)
+
         access_token_dict = asdict(access_token)
         return jsonify(access_token_dict), 201

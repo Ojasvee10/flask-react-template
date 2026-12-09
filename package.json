@@ -1,7 +1,15 @@
 {
-  "name": "rflask-boilerplate",
-  "version": "0.0.1",
-  "description": "Boilerplate project for React & Flask",
+  "name": "flask-react-template",
+  "version": "4.0.5",
+  "description": "Full-stack starter for building React and Flask applications, maintained by Better.",
+  "homepage": "https://bettrhq.com/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jalantechnologies/flask-react-template.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jalantechnologies/flask-react-template/issues"
+  },
   "engines": {
     "npm": "10.9.2",
     "node": "22.13.1"
@@ -11,45 +19,52 @@
     "build:assets": "cpx \"src/assets/**/*.*\" dist/assets",
     "build:frontend": "webpack --output-path dist/public --config src/apps/frontend/webpack.prod.js",
     "coverage": "make run-vulture",
-    "fmt": "concurrently npm:fmt:*",
+    "fmt": "concurrently --kill-others-on-fail 'npm:fmt:*(!check)'",
     "fmt:py": "make run-format && make run-format-tests",
-    "fmt:ts": "prettier --write \"**/*.{js,ts,tsx}\" --ignore-path .prettierignore",
+    "fmt:ts": "prettier --write \"**/*.{js,ts,tsx,yml,yaml,md}\" --ignore-path .prettierignore",
+    "fmt:check": "concurrently -m 1 --kill-others-on-fail npm:fmt:check:*",
+    "fmt:check:py": "make run-format-check",
+    "fmt:check:ts": "prettier --check \"**/*.{js,ts,tsx,yml,yaml,md}\" --ignore-path .prettierignore",
     "lint": "concurrently -m 1 --kill-others-on-fail 'npm:lint:*(!fix)'",
     "lint:ts": "eslint .",
     "lint:md": "remark .",
     "lint:fix": "eslint --fix .",
     "lint:py": "make run-lint",
     "script": "make run-script file=$npm_config_file",
-    "serve": "bash -c 'make serve ARGS=\"$*\"' --",
+    "serve": "concurrently npm:serve:assets npm:serve:backend npm:serve:worker npm:serve:beat npm:serve:flower npm:serve:frontend",
     "serve:assets": "cpx \"src/assets/**/*.*\" dist/assets --watch",
     "serve:backend": "make run-engine",
-    "serve:temporal-server": "make run-temporal-server",
-    "serve:temporal": "make run-temporal",
+    "serve:worker": "make run-worker",
+    "serve:beat": "make run-beat",
+    "serve:flower": "make run-flower",
     "serve:frontend": "webpack serve --output-path dist/public --config src/apps/frontend/webpack.dev.js --hot --progress",
     "start": "npm run serve:backend",
-    "test": "cross-env APP_ENV=testing make run-test",
-    "test:docker": "concurrently --kill-others --success first npm:test:docker:*",
-    "test:docker:run": "make run-test",
-    "test:docker:temporal-server": "make run-temporal-server",
+    "test": "concurrently -m 1 --kill-others-on-fail \"npm:test:py\" \"npm:test:frontend\"",
+    "test:frontend": "vitest run --config src/apps/frontend/vitest.config.ts",
+    "test:py": "cross-env APP_ENV=testing make run-test",
+    "test:watch": "vitest --config src/apps/frontend/vitest.config.ts",
     "prepare": "husky"
   },
-  "author": "jalantechnologies",
+  "author": "Jalan Technology Consulting Pvt. Ltd. <developer@bettrhq.com> (https://bettrhq.com/)",
   "license": "MIT",
   "dependencies": {
+    "@babel/traverse": "^7.28.5",
     "@datadog/browser-logs": "^6.6.4",
     "@datadog/browser-rum": "^6.6.4",
     "@datadog/browser-rum-react": "^6.6.4",
     "autoprefixer": "^10.4.18",
-    "axios": "^1.0.0",
+    "axios": "^1.20.0",
     "clsx": "^2.1.0",
     "config": "^3.3.7",
     "cors": "^2.8.5",
     "cpx": "^1.5.0",
     "eslint-config-prettier": "^9.1.0",
+    "forever": "^4.0.3",
     "formik": "^2.4.5",
     "google-libphonenumber": "^3.2.38",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.0",
     "mini-css-extract-plugin": "^2.8.1",
+    "minimatch": "^10.2.3",
     "path": "^0.12.7",
     "postcss": "^8.4.35",
     "postcss-loader": "^8.1.1",
@@ -58,12 +73,16 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.4.1",
-    "react-router-dom": "^6.4.2",
+    "react-router-dom": "^7.18.7",
     "tailwindcss": "^3.4.1",
     "yup": "^1.3.3"
   },
   "devDependencies": {
-    "@babel/core": "^7.17.5",
+    "@babel/core": "^7.28.5",
+    "@babel/preset-env": "^7.28.5",
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/config": "0.0.41",
     "@types/google-libphonenumber": "^7.4.30",
     "@types/lodash": "^4.14.186",
@@ -71,7 +90,7 @@
     "@types/react-dom": "^18.3.7",
     "@typescript-eslint/eslint-plugin": "^6.20.0",
     "@typescript-eslint/parser": "^6.20.0",
-    "babel-preset-es2015": "^6.24.1",
+    "@vitest/coverage-v8": "^4.1.10",
     "concurrently": "^7.2.2",
     "cross-env": "^7.0.3",
     "css-loader": "^6.7.1",
@@ -86,7 +105,8 @@
     "forever": "^4.0.3",
     "html-webpack-plugin": "^5.5.0",
     "husky": "^9.1.4",
-    "js-yaml": "^4.1.0",
+    "js-yaml": "^4.3.2",
+    "jsdom": "^29.1.1",
     "lint-staged": "^15.4.1",
     "nyc": "^15.1.0",
     "remark-cli": "^10.0.0",
@@ -98,9 +118,65 @@
     "ts-loader": "^9.4.1",
     "tsc-watch": "^5.0.3",
     "typescript": "^4.4.4",
+    "vitest": "^4.1.10",
     "webpack": "^5.74.0",
     "webpack-cli": "^4.10.0",
     "webpack-dev-server": "^4.11.1",
     "webpack-merge": "^5.8.0"
+  },
+  "overrides": {
+    "@types/node": "17.0.45",
+    "form-data": "^4.0.6",
+    "@eslint/eslintrc": {
+      "minimatch": "3.1.4"
+    },
+    "@humanwhocodes/config-array": {
+      "minimatch": "3.1.4"
+    },
+    "@isaacs/brace-expansion": "5.0.1",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "9.0.7"
+    },
+    "braces": "3.0.3",
+    "browserslist": "4.28.7",
+    "brace-expansion@^1": "^1.1.20",
+    "brace-expansion@^5": "^5.0.11",
+    "fast-uri": ">=4.1.4",
+    "js-yaml@^3": "3.15.2",
+    "nanoid": "^3.3.18",
+    "picomatch@^2": "2.3.2",
+    "shell-quote": "^1.11.0",
+    "cpx": {
+      "minimatch": "3.1.4",
+      "glob": {
+        "minimatch": "3.1.4"
+      },
+      "chokidar": "^3.6.0"
+    },
+    "eslint": {
+      "minimatch": "3.1.4"
+    },
+    "eslint-plugin-import": {
+      "minimatch": "3.1.4"
+    },
+    "forever": {
+      "forever-monitor": {
+        "minimatch": "3.1.4"
+      }
+    },
+    "flatted": "3.4.2",
+    "lodash-es": "^4.18.0",
+    "minimist": "^1.2.8",
+    "nconf": "0.11.4",
+    "nyc": {
+      "test-exclude": {
+        "minimatch": "3.1.4"
+      }
+    },
+    "serialize-javascript": "7.0.3",
+    "sucrase": {
+      "glob": "10.5.0",
+      "minimatch": "9.0.7"
+    }
   }
 }

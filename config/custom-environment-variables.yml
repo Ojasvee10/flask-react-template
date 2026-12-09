@@ -3,22 +3,36 @@ mailer:
   default_email_name: 'DEFAULT_EMAIL_NAME'
   forgot_password_mail_template_id: 'FORGOT_PASSWORD_MAIL_TEMPLATE_ID'
 
+accounts:
+  token_signing_key: 'ACCOUNTS_TOKEN_SIGNING_KEY'
+  token_verification_keys:
+    __name: 'ACCOUNTS_TOKEN_VERIFICATION_KEYS'
+    __format: 'list'
+
 mongodb:
   uri: 'MONGODB_URI'
 
-temporal:
-  server_address: 'TEMPORAL_SERVER_ADDRESS'
+celery:
+  broker_url: 'CELERY_BROKER_URL'
+  result_backend: 'CELERY_RESULT_BACKEND'
+
+cache:
+  key_prefix: 'CACHE_KEY_PREFIX'
+
+worker:
+  health_check_url: 'HEALTH_CHECK_URL'
 
 web_app_host: 'WEB_APP_HOST'
+
+web:
+  cors_allowed_origin: 'CORS_ALLOWED_ORIGIN'
 
 inspectlet:
   key: 'INSPECTLET_KEY'
 
-datadog:
-  api_key: 'DATADOG_API_KEY'
-  site_name: 'DATADOG_SITE'
-  app_name: 'DATADOG_APP_NAME'
-  log_level: 'DATADOG_LOG_LEVEL'
+logger:
+  level: 'LOG_LEVEL'
+  service: 'LOG_SERVICE_NAME'
 
 sendgrid:
   api_key: 'SENDGRID_API_KEY'
@@ -37,8 +51,8 @@ public:
     service: 'DATADOG_SERVICE'
     sessionReplaySampleRate: 'DATADOG_SESSION_REPLAY_SAMPLE_RATE'
     sessionSampleRate: 'DATADOG_SESSION_SAMPLE_RATE'
-    site: 'DATADOG_SITE'
+    site: 'DATADOG_SITE_NAME'
   default_otp:
     enabled: 'DEFAULT_OTP_ENABLED'
     code: 'DEFAULT_OTP_CODE'
-    whitelisted_phone_number: 'DEFAULT_OTP_WHITELISTED_PHONE_NUMBER'  # e.g., "9999999999"
+    whitelisted_phone_number: 'DEFAULT_OTP_WHITELISTED_PHONE_NUMBER' # e.g., "9999999999"

@@ -1,21 +1,28 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
 
-import { Button, H2, VerticalStackLayout } from 'frontend/components';
+import {
+  Button,
+  Heading,
+  Inline,
+  Spacing,
+  Stack,
+  Variant,
+} from 'frontend/components';
+import constant from 'frontend/constants';
 import routes from 'frontend/constants/routes';
 import AuthenticationPageLayout from 'frontend/pages/authentication//authentication-page-layout';
 import AuthenticationFormLayout from 'frontend/pages/authentication/authentication-form-layout';
 import ForgotPasswordForm from 'frontend/pages/authentication/forgot-password/forgot-password-form';
 import ForgotPasswordResendEmail from 'frontend/pages/authentication/forgot-password/forgot-password-resend-email';
 import { AsyncError } from 'frontend/types';
-import { ButtonKind } from 'frontend/types/button';
+import useNavigateTo from 'frontend/utils/use-navigate-to.hook';
 import useTimer from 'frontend/utils/use-timer.hook';
 
 export const ForgotPassword: React.FC = () => {
   const passwordResendDelayInSeconds = 60_000;
 
-  const navigate = useNavigate();
+  const navigate = useNavigateTo();
 
   const [isResendEmailPage, setIsResendEmailPage] = useState(false);
   const [username, setUsername] = useState('');
@@ -32,9 +39,7 @@ export const ForgotPassword: React.FC = () => {
 
   const onResendEmailSuccess = () => {
     startTimer();
-    toast.success(
-      'A password reset link has been re-sent. Please check your inbox',
-    );
+    toast.success(constant.PASSWORD_RESET_LINK_RESENT_MESSAGE);
   };
 
   const onError = (error: AsyncError) => {
@@ -52,11 +57,13 @@ export const ForgotPassword: React.FC = () => {
   return (
     <AuthenticationPageLayout>
       <AuthenticationFormLayout>
-        <VerticalStackLayout gap={6}>
-          <Button kind={ButtonKind.SECONDARY} onClick={handleBackButtonClick}>
-            Back
-          </Button>
-          <H2>Forgot Password?</H2>
+        <Stack gap={Spacing.Lg}>
+          <Inline>
+            <Button variant={Variant.Secondary} onClick={handleBackButtonClick}>
+              Back
+            </Button>
+          </Inline>
+          <Heading level={1}>Forgot Password?</Heading>
           {isResendEmailPage ? (
             <ForgotPasswordResendEmail
               isResendEnabled={isResendEnabled}
@@ -71,7 +78,7 @@ export const ForgotPassword: React.FC = () => {
               onError={onError}
             />
           )}
-        </VerticalStackLayout>
+        </Stack>
       </AuthenticationFormLayout>
     </AuthenticationPageLayout>
   );

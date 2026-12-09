@@ -5,8 +5,13 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const webpack = require('webpack');
 
-const webpackBuildConfig = JSON.stringify(
-  config.util.toObject(config.has('public') ? config.get('public') : {}),
+// The frontend's public config is injected into the bundle at build time as
+// `window.Config`, read from the `public` section of the active config
+// environment (config/*.yml) — the same values the backend exposes. This
+// removes the runtime `/config.js` fetch, so the app needs no extra request
+// (or dev-server proxy) to read its config.
+const publicConfig = JSON.stringify(
+  config.has('public') ? config.util.toObject(config.get('public')) : {},
 );
 
 module.exports = {
@@ -23,7 +28,7 @@ module.exports = {
       chunkFilename: 'style.css',
     }),
     new webpack.DefinePlugin({
-      'window.Config': webpackBuildConfig,
+      'window.Config': publicConfig,
     }),
   ],
   output: {
@@ -45,7 +50,14 @@ module.exports = {
       {
         test: /\.ts(x)?$/,
         loader: 'ts-loader',
-        exclude: /node_modules/,
+        exclude: [
+          /node_modules/,
+          /\.test\.tsx?$/,
+          /vitest\.(config|setup)\.ts$/,
+        ],
+        options: {
+          configFile: path.resolve(__dirname, 'tsconfig.build.json'),
+        },
       },
       {
         test: /\.css$/i,

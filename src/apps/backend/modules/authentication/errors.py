@@ -1,5 +1,5 @@
-from modules.application.errors import AppError
 from modules.authentication.types import AccessTokenErrorCode, OTPErrorCode, PasswordResetTokenErrorCode
+from modules.core.errors import AppError
 
 
 class AccessTokenInvalidError(AppError):
@@ -10,6 +10,18 @@ class AccessTokenInvalidError(AppError):
 class AccessTokenExpiredError(AppError):
     def __init__(self, message: str) -> None:
         super().__init__(code=AccessTokenErrorCode.ACCESS_TOKEN_EXPIRED, http_status_code=401, message=message)
+
+
+class AccessTokenSigningKeyInsecureError(AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            code=AccessTokenErrorCode.SIGNING_KEY_INSECURE,
+            http_status_code=500,
+            message=(
+                "Refusing to start: 'accounts.token_signing_key' is missing or set to an insecure placeholder. "
+                "Set the ACCOUNTS_TOKEN_SIGNING_KEY secret to a high-entropy value unique to this environment."
+            ),
+        )
 
 
 class UnauthorizedAccessError(AppError):
@@ -35,7 +47,14 @@ class PasswordResetTokenNotFoundError(AppError):
         super().__init__(
             code=PasswordResetTokenErrorCode.PASSWORD_RESET_TOKEN_NOT_FOUND,
             http_status_code=404,
-            message=f"System is unable to find a token with this account",
+            message="No password reset token was found for this account.",
+        )
+
+
+class PasswordResetTokenInvalidError(AppError):
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            code=PasswordResetTokenErrorCode.PASSWORD_RESET_TOKEN_INVALID, http_status_code=400, message=message
         )
 
 
@@ -52,11 +71,4 @@ class OTPExpiredError(AppError):
             code=OTPErrorCode.OTP_EXPIRED,
             http_status_code=400,
             message="The OTP has expired. Please request a new OTP.",
-        )
-
-
-class OTPRequestFailedError(AppError):
-    def __init__(self) -> None:
-        super().__init__(
-            code=OTPErrorCode.REQUEST_FAILED, http_status_code=400, message="Please provide a valid phone number."
         )

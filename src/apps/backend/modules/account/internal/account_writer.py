@@ -1,80 +1,69 @@
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 
-from bson.objectid import ObjectId
 from phonenumbers import is_valid_number, parse
-from pymongo import ReturnDocument
 
 from modules.account.errors import AccountWithIdNotFoundError
 from modules.account.internal.account_reader import AccountReader
 from modules.account.internal.account_util import AccountUtil
-from modules.account.internal.store.account_model import AccountModel
 from modules.account.internal.store.account_repository import AccountRepository
 from modules.account.types import (
     Account,
+    AccountDeletionResult,
+    AccountQuery,
     CreateAccountByPhoneNumberParams,
     CreateAccountByUsernameAndPasswordParams,
-    AccountDeletionResult,
-    PhoneNumber,
     UpdateAccountProfileParams,
 )
-from modules.authentication.errors import OTPRequestFailedError
+from modules.core.common.phone_number import PhoneNumber
+from modules.core.common.types import AuditActor, ResourceAction
+from modules.core.errors import InvalidPhoneNumberError
+from modules.core.repository import FieldUpdates
 
 
 class AccountWriter:
     @staticmethod
-    def create_account_by_username_and_password(*, params: CreateAccountByUsernameAndPasswordParams) -> Account:
-        params_dict = asdict(params)
-        params_dict["hashed_password"] = AccountUtil.hash_password(password=params.password)
-        del params_dict["password"]
-        AccountReader.check_username_not_exist(params=params)
-        account_bson = AccountModel(
+    def create_account_by_username_and_password(
+        *, params: CreateAccountByUsernameAndPasswordParams, actor: AuditActor
+    ) -> Account:
+        AccountReader.check_username_not_exist(params=params, actor=actor)
+        account = Account(
+            id="",
             first_name=params.first_name,
-            hashed_password=params_dict["hashed_password"],
-            id=None,
             last_name=params.last_name,
+            hashed_password=AccountUtil.hash_password(password=params.password),
             phone_number=None,
             username=params.username,
-        ).to_bson()
-        query = AccountRepository.collection().insert_one(account_bson)
-        account_bson = AccountRepository.collection().find_one({"_id": query.inserted_id})
-
-        return AccountUtil.convert_account_bson_to_account(account_bson)
+        )
+        return AccountRepository.create(account, actor=actor)
 
     @staticmethod
-    def create_account_by_phone_number(*, params: CreateAccountByPhoneNumberParams) -> Account:
+    def create_account_by_phone_number(*, params: CreateAccountByPhoneNumberParams, actor: AuditActor) -> Account:
         params_dict = asdict(params)
         phone_number = PhoneNumber(**params_dict["phone_number"])
         is_valid_phone_number = is_valid_number(parse(str(phone_number)))
 
         if not is_valid_phone_number:
-            raise OTPRequestFailedError()
+            raise InvalidPhoneNumberError()
 
-        AccountReader.check_phone_number_not_exist(phone_number=params.phone_number)
-        account_bson = AccountModel(
-            first_name="", hashed_password="", id=None, last_name="", phone_number=phone_number, username=""
-        ).to_bson()
-        query = AccountRepository.collection().insert_one(account_bson)
-        account_bson = AccountRepository.collection().find_one({"_id": query.inserted_id})
-
-        return AccountUtil.convert_account_bson_to_account(account_bson)
+        AccountReader.check_phone_number_not_exist(phone_number=params.phone_number, actor=actor)
+        account = Account(
+            id="", first_name="", last_name="", hashed_password="", phone_number=phone_number, username=""
+        )
+        return AccountRepository.create(account, actor=actor)
 
     @staticmethod
-    def update_password_by_account_id(account_id: str, password: str) -> Account:
+    def update_password_by_account_id(account_id: str, password: str, *, actor: AuditActor) -> Account:
         hashed_password = AccountUtil.hash_password(password=password)
-        updated_account = AccountRepository.collection().find_one_and_update(
-            {"_id": ObjectId(account_id)},
-            {"$set": {"hashed_password": hashed_password}},
-            return_document=ReturnDocument.AFTER,
-        )
+        updated_account = AccountRepository.update(account_id, {"hashed_password": hashed_password}, actor=actor)
         if updated_account is None:
             raise AccountWithIdNotFoundError(id=account_id)
 
-        return AccountUtil.convert_account_bson_to_account(updated_account)
+        return updated_account
 
     @staticmethod
-    def update_account_profile(*, account_id: str, params: UpdateAccountProfileParams) -> Account:
-        update_fields = {}
+    def update_account_profile(*, account_id: str, params: UpdateAccountProfileParams, actor: AuditActor) -> Account:
+        update_fields: FieldUpdates = {}
 
         if params.first_name is not None:
             update_fields["first_name"] = params.first_name
@@ -82,24 +71,22 @@ class AccountWriter:
         if params.last_name is not None:
             update_fields["last_name"] = params.last_name
 
-        updated_account = AccountRepository.collection().find_one_and_update(
-            {"_id": ObjectId(account_id)}, {"$set": update_fields}, return_document=ReturnDocument.AFTER
-        )
+        updated_account = AccountRepository.update(account_id, update_fields, actor=actor)
         if updated_account is None:
             raise AccountWithIdNotFoundError(id=account_id)
 
-        return AccountUtil.convert_account_bson_to_account(updated_account)
+        return updated_account
 
     @staticmethod
-    def delete_account(*, account_id: str) -> AccountDeletionResult:
-        deletion_time = datetime.now()
-        updated_account = AccountRepository.collection().find_one_and_update(
-            {"_id": ObjectId(account_id), "active": True},
-            {"$set": {"active": False, "updated_at": deletion_time}},
-            return_document=ReturnDocument.AFTER,
+    def delete_account(*, account_id: str, actor: AuditActor) -> AccountDeletionResult:
+        deletion_time = datetime.now(UTC)
+        deleted = AccountRepository.update_by_query(
+            AccountQuery(id=account_id),
+            {"active": False, "updated_at": deletion_time},
+            actor=actor,
+            action=ResourceAction.DELETE,
         )
-
-        if updated_account is None:
-            raise AccountWithIdNotFoundError(id=account_id)
+        if deleted is None:
+            raise AccountWithIdNotFoundError(account_id)
 
         return AccountDeletionResult(account_id=account_id, deleted_at=deletion_time, success=True)

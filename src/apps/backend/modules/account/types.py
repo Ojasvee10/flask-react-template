@@ -1,6 +1,10 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, Union
+from typing import Any, Optional, Union
+
+from modules.core.common.phone_number import PhoneNumber
+from modules.core.common.types import QueryParams
+from modules.core.errors import AppError
 
 
 @dataclass(frozen=True)
@@ -21,19 +25,28 @@ class CreateAccountByUsernameAndPasswordParams:
     password: str
     username: str
 
-
-@dataclass(frozen=True)
-class PhoneNumber:
-    country_code: str
-    phone_number: str
-
-    def __str__(self) -> str:
-        return f"{self.country_code} {self.phone_number}"
+    @classmethod
+    def from_dict(cls, request_data: dict[str, Any]) -> "CreateAccountByUsernameAndPasswordParams":
+        for field in ["first_name", "last_name", "password", "username"]:
+            if not isinstance(request_data.get(field), str):
+                raise AppError(
+                    code=AccountErrorCode.BAD_REQUEST, http_status_code=400, message=f"{field} must be a string"
+                )
+        return cls(
+            first_name=request_data["first_name"],
+            last_name=request_data["last_name"],
+            password=request_data["password"],
+            username=request_data["username"],
+        )
 
 
 @dataclass(frozen=True)
 class CreateAccountByPhoneNumberParams:
     phone_number: PhoneNumber
+
+    @classmethod
+    def from_dict(cls, request_data: dict[str, Any]) -> "CreateAccountByPhoneNumberParams":
+        return cls(phone_number=PhoneNumber.from_dict(request_data.get("phone_number")))
 
 
 CreateAccountParams = Union[CreateAccountByUsernameAndPasswordParams, CreateAccountByPhoneNumberParams]
@@ -53,6 +66,40 @@ class Account:
     hashed_password: str
     phone_number: Optional[PhoneNumber]
     username: str
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+
+@dataclass(frozen=True)
+class AccountResponse:
+    id: str
+    first_name: str
+    last_name: str
+    phone_number: Optional[PhoneNumber]
+    username: str
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    @classmethod
+    def from_account(cls, account: Account) -> "AccountResponse":
+        return cls(
+            id=account.id,
+            first_name=account.first_name,
+            last_name=account.last_name,
+            phone_number=account.phone_number,
+            username=account.username,
+            created_at=account.created_at,
+            updated_at=account.updated_at,
+        )
+
+
+@dataclass(frozen=True)
+class AccountQuery(QueryParams):
+    id: Optional[str] = None
+    username: Optional[str] = None
+    phone_number: Optional[PhoneNumber] = None
+    # Accounts are soft-deleted via `active`; reads default to active records only.
+    active: Optional[bool] = True
 
 
 @dataclass(frozen=True)

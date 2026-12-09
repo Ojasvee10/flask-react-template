@@ -36,6 +36,9 @@ output
 node_modules
 jspm_packages
 
+# Python virtual environment (created during Docker build)
+.venv
+
 # optional npm cache directory
 .npm
 
@@ -54,6 +57,10 @@ jspm_packages
 # temp files
 tmp
 
+# runtime data directories (created by docker-compose, not needed in image)
+data
+logs
+
 # distribution
 dist
 
@@ -68,3 +75,13 @@ dev
 
 # GitHub files
 .github
+
+
+
+# Python cache files - will be regenerated during build, reduces image size
+__pycache__
+*.pyc
+.pytest_cache
+
+# test coverage reports - testing artifacts not needed in production
+.coverage

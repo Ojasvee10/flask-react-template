@@ -1,80 +1,81 @@
-from dataclasses import asdict
 from typing import Optional
 
-from bson.objectid import ObjectId
-
 from modules.account.errors import (
-    AccountInvalidPasswordError,
+    AccountInvalidCredentialsError,
     AccountWithIdNotFoundError,
     AccountWithPhoneNumberExistsError,
     AccountWithPhoneNumberNotFoundError,
     AccountWithUserNameExistsError,
     AccountWithUsernameNotFoundError,
 )
-from modules.account.internal.account_util import AccountUtil
+from modules.account.internal.password_hash import PasswordHash
 from modules.account.internal.store.account_repository import AccountRepository
 from modules.account.types import (
     Account,
+    AccountQuery,
     AccountSearchByIdParams,
     AccountSearchParams,
     CreateAccountByUsernameAndPasswordParams,
-    PhoneNumber,
 )
+from modules.core.common.phone_number import PhoneNumber
+from modules.core.common.types import AuditActor
 
 
 class AccountReader:
     @staticmethod
-    def get_account_by_username(*, username: str) -> Account:
-        account_bson = AccountRepository.collection().find_one({"username": username, "active": True})
-        if account_bson is None:
-            raise AccountWithUsernameNotFoundError(username=username)
-
-        return AccountUtil.convert_account_bson_to_account(account_bson)
+    def get_account_by_username_optional(*, username: str, actor: AuditActor) -> Optional[Account]:
+        return AccountRepository.query_one(AccountQuery(username=username), actor=actor)
 
     @staticmethod
-    def get_account_by_username_and_password(*, params: AccountSearchParams) -> Account:
-        account = AccountReader.get_account_by_username(username=params.username)
+    def get_account_by_username(*, username: str, actor: AuditActor) -> Account:
+        account = AccountReader.get_account_by_username_optional(username=username, actor=actor)
+        if account is None:
+            raise AccountWithUsernameNotFoundError(username=username)
 
-        if not AccountUtil.compare_password(password=params.password, hashed_password=account.hashed_password):
-            raise AccountInvalidPasswordError()
         return account
 
     @staticmethod
-    def get_account_by_id(*, params: AccountSearchByIdParams) -> Account:
-        account_bson = AccountRepository.collection().find_one({"_id": ObjectId(params.id), "active": True})
-        if account_bson is None:
-            raise AccountWithIdNotFoundError(id=params.id)
+    def get_account_by_username_and_password(*, params: AccountSearchParams, actor: AuditActor) -> Account:
+        account = AccountRepository.query_one(AccountQuery(username=params.username), actor=actor)
 
-        return AccountUtil.convert_account_bson_to_account(account_bson)
+        password_to_verify = (
+            PasswordHash.of(account.hashed_password)
+            if account is not None
+            else PasswordHash.for_absent_account_with_equalized_timing()
+        )
+        password_matches = password_to_verify.matches(params.password)
+
+        if not password_matches or account is None:
+            raise AccountInvalidCredentialsError()
+
+        return account
 
     @staticmethod
-    def check_username_not_exist(*, params: CreateAccountByUsernameAndPasswordParams) -> None:
-        account_bson = AccountRepository.collection().find_one({"active": True, "username": params.username})
+    def get_account_by_id(*, params: AccountSearchByIdParams, actor: AuditActor) -> Account:
+        account = AccountRepository.query_one(AccountQuery(id=params.id), actor=actor)
+        if account is None:
+            raise AccountWithIdNotFoundError(id=params.id)
 
-        if account_bson:
+        return account
+
+    @staticmethod
+    def check_username_not_exist(*, params: CreateAccountByUsernameAndPasswordParams, actor: AuditActor) -> None:
+        if AccountRepository.query_one(AccountQuery(username=params.username), actor=actor) is not None:
             raise AccountWithUserNameExistsError(username=params.username)
 
     @staticmethod
-    def get_account_by_phone_number_optional(*, phone_number: PhoneNumber) -> Optional[Account]:
-        phone_number_dict = asdict(phone_number)
-        account_bson = AccountRepository.collection().find_one({"phone_number": phone_number_dict, "active": True})
-        if account_bson is None:
-            return None
-
-        return AccountUtil.convert_account_bson_to_account(account_bson)
+    def get_account_by_phone_number_optional(*, phone_number: PhoneNumber, actor: AuditActor) -> Optional[Account]:
+        return AccountRepository.query_one(AccountQuery(phone_number=phone_number), actor=actor)
 
     @staticmethod
-    def get_account_by_phone_number(*, phone_number: PhoneNumber) -> Account:
-        account = AccountReader.get_account_by_phone_number_optional(phone_number=phone_number)
+    def get_account_by_phone_number(*, phone_number: PhoneNumber, actor: AuditActor) -> Account:
+        account = AccountReader.get_account_by_phone_number_optional(phone_number=phone_number, actor=actor)
         if account is None:
             raise AccountWithPhoneNumberNotFoundError(phone_number=phone_number)
 
         return account
 
     @staticmethod
-    def check_phone_number_not_exist(*, phone_number: PhoneNumber) -> None:
-        phone_number_dict = asdict(phone_number)
-        account_bson = AccountRepository.collection().find_one({"active": True, "phone_number": phone_number_dict})
-
-        if account_bson:
+    def check_phone_number_not_exist(*, phone_number: PhoneNumber, actor: AuditActor) -> None:
+        if AccountRepository.query_one(AccountQuery(phone_number=phone_number), actor=actor) is not None:
             raise AccountWithPhoneNumberExistsError(phone_number=phone_number)

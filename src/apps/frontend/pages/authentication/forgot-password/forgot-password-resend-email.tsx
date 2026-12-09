@@ -1,7 +1,15 @@
 import React from 'react';
 
-import { Button, Flex, VerticalStackLayout } from 'frontend/components';
-import ParagraphMedium from 'frontend/components/typography/paragraph-medium';
+import {
+  Button,
+  Emphasis,
+  Inline,
+  Spacing,
+  Stack,
+  Text,
+  Variant,
+} from 'frontend/components';
+import constant from 'frontend/constants';
 import { useResetPasswordContext } from 'frontend/contexts';
 import { AsyncError } from 'frontend/types';
 import { ButtonType } from 'frontend/types/button';
@@ -24,38 +32,44 @@ const ForgotPasswordResendEmail: React.FC<ForgotPasswordResendEmailProps> = ({
   const { isSendForgotPasswordEmailLoading, sendForgotPasswordEmail } =
     useResetPasswordContext();
 
+  const resendPasswordResetEmail = async () => {
+    try {
+      await sendForgotPasswordEmail(username);
+      onSuccess();
+    } catch (error) {
+      onError(error as AsyncError);
+    }
+  };
+
   const handleResendPasswordResetEmail = (e: React.FormEvent<EventTarget>) => {
     e.preventDefault();
-    sendForgotPasswordEmail(username)
-      .then(() => {
-        onSuccess();
-      })
-      .catch((error: AsyncError) => {
-        onError(error);
-      });
+    void resendPasswordResetEmail();
   };
 
   return (
-    <VerticalStackLayout gap={4}>
-      <ParagraphMedium>
-        A password reset link has been sent to {username}. Please check your
-        inbox and follow the instructions.
-      </ParagraphMedium>
+    <Stack gap={Spacing.Md}>
+      <Text testId="password-reset-confirmation">
+        {constant.PASSWORD_RESET_LINK_SENT_MESSAGE}
+      </Text>
       {!isResendEnabled && (
-        <Flex justifyContent="end">
-          <p>Resend email in 00: {timerRemainingSeconds}</p>
-        </Flex>
+        <Inline justify="end">
+          <Text emphasis={Emphasis.Muted}>
+            Resend email in 00: {timerRemainingSeconds}
+          </Text>
+        </Inline>
       )}
       <form onSubmit={handleResendPasswordResetEmail}>
         <Button
           disabled={!isResendEnabled}
           isLoading={isSendForgotPasswordEmailLoading}
+          variant={Variant.Primary}
+          fullWidth
           type={ButtonType.SUBMIT}
         >
           Resend Link
         </Button>
       </form>
-    </VerticalStackLayout>
+    </Stack>
   );
 };
 

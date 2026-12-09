@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from modules.application.errors import AppError
+from modules.core.errors import AppError
 from modules.notification.types import NotificationErrorCode, ValidationFailure
 
 
@@ -26,8 +26,32 @@ class AccountNotificationPreferencesNotFoundError(AppError):
 
 
 class ServiceError(AppError):
-    def __init__(self, err: Exception) -> None:
-        super().__init__(message=err.args[2], code=NotificationErrorCode.SERVICE_ERROR)
-        self.code = NotificationErrorCode.SERVICE_ERROR
-        self.stack = getattr(err, "stack", None)
-        self.http_status_code = 503
+    def __init__(self, message: str, original_error: Optional[Exception] = None) -> None:
+        super().__init__(code=NotificationErrorCode.SERVICE_ERROR, http_status_code=503, message=message)
+        self.original_error = original_error
+        self.original_error_message = str(original_error) if original_error else None
+        self.stack = getattr(original_error, "stack", None)
+
+
+class EmailRejectedError(AppError):
+    def __init__(self, recipient: str, reason: str, status_code: Optional[int] = None) -> None:
+        super().__init__(
+            code=NotificationErrorCode.EMAIL_REJECTED,
+            http_status_code=502,
+            message=f"The email was rejected by the email provider: {reason}.",
+        )
+        self.recipient = recipient
+        self.reason = reason
+        self.status_code = status_code
+
+
+class EmailServiceUnavailableError(AppError):
+    def __init__(self, recipient: str, reason: str, status_code: Optional[int] = None) -> None:
+        super().__init__(
+            code=NotificationErrorCode.EMAIL_SERVICE_UNAVAILABLE,
+            http_status_code=503,
+            message=f"The email could not be delivered because the email provider is unavailable: {reason}.",
+        )
+        self.recipient = recipient
+        self.reason = reason
+        self.status_code = status_code
